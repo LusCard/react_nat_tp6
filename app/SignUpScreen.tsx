@@ -39,6 +39,16 @@ export default function SignInScreen() {
                 className="bg-input border-border"
               />
             </View>
+            <View className="gap-2">
+              <Text className="text-sm font-medium text-foreground">
+                Password
+              </Text>
+              <Input
+                placeholder="Enter your password (DON'T)"
+                secureTextEntry
+                className="bg-input border-border"
+              />
+            </View>
           </View>
 
           {/* Buttons */}
@@ -48,7 +58,7 @@ export default function SignInScreen() {
               onPress={() => {}}
             >
               <Text className="text-primary-foreground font-medium">
-                Sign In
+                Sign Up
               </Text>
             </TouchableOpacity>
           </View>
@@ -60,9 +70,9 @@ export default function SignInScreen() {
             Don't have an account?{" "}
             <Text
               className="text-primary font-medium"
-              onPress={() => router.push("/SignUpScreen")}
+              onPress={() => router.push("/SignInScreen")}
             >
-              Sign up
+              Sign In
             </Text>
           </Text>
         </View>

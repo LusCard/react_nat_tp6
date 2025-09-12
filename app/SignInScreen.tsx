@@ -1,26 +1,30 @@
 import { SafeAreaView } from "react-native-safe-area-context";
-import { View, TouchableOpacity, StyleSheet } from "react-native";
+import {
+  View,
+  TouchableOpacity,
+  StyleSheet,
+  Modal,
+  Dimensions,
+  Text,
+} from "react-native";
 import { router } from "expo-router";
-import { Text } from "@/components/ui/text";
 import { Input } from "@/components/ui/input";
 import { CameraView, CameraType, useCameraPermissions } from "expo-camera";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { useState, useRef } from "react";
-import { Button } from "@/components/ui/button";
+
+import { useState, useRef, useEffect } from "react";
 
 export default function SignInScreen() {
   const [facing, setFacing] = useState<CameraType>("front");
   const [permission, requestPermission] = useCameraPermissions();
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [hasPermission, setHasPermission] = useState(false);
   const cameraRef = useRef<CameraView>(null);
+
+  useEffect(() => {
+    if (permission?.granted) {
+      setHasPermission(true);
+    }
+  }, [permission]);
 
   function toggleCameraFacing() {
     setFacing((current) => (current === "back" ? "front" : "back"));
@@ -31,7 +35,6 @@ export default function SignInScreen() {
       try {
         const photo = await cameraRef.current.takePictureAsync();
         console.log("Photo taken:", photo);
-        // Handle the photo (send to API, process, etc.)
         setIsCameraOpen(false);
       } catch (error) {
         console.error("Error taking picture:", error);
@@ -39,9 +42,24 @@ export default function SignInScreen() {
     }
   }
 
-  function handleFaceIdPress() {
-    if (!permission?.granted) {
+  async function handleFaceIdPress() {
+    if (!permission) {
+      const { granted } = await requestPermission();
+      if (granted) {
+        setHasPermission(true);
+        setIsCameraOpen(true);
+      }
+    } else if (permission.granted) {
       setIsCameraOpen(true);
+    } else {
+      setIsCameraOpen(true);
+    }
+  }
+
+  async function handleRequestPermission() {
+    const { granted } = await requestPermission();
+    if (granted) {
+      setHasPermission(true);
     }
   }
 
@@ -73,9 +91,9 @@ export default function SignInScreen() {
           {/* Form */}
           <View className="gap-4 mb-6">
             <View className="gap-2">
-              <Text className="text-sm font-medium text-foreground">Email</Text>
+              <Text className="text-sm font-medium text-foreground">CUIL</Text>
               <Input
-                placeholder="Enter your email"
+                placeholder="xx-xxxxxxxx-x"
                 className="bg-input border-border"
               />
             </View>
@@ -85,7 +103,7 @@ export default function SignInScreen() {
                 Password
               </Text>
               <Input
-                placeholder="Enter your password"
+                placeholder="Enter your password (DON'T)"
                 secureTextEntry
                 className="bg-input border-border"
               />
@@ -107,92 +125,87 @@ export default function SignInScreen() {
               OR SIGN IN WITH YOUR FACE
             </Text>
 
-            <AlertDialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
-              <AlertDialogTrigger asChild>
-                <TouchableOpacity
-                  className="bg-secondary py-3 px-4 rounded-lg items-center"
-                  onPress={handleFaceIdPress}
-                >
-                  <Text className="text-secondary-foreground font-medium">
-                    Sign In with Face ID
-                  </Text>
-                </TouchableOpacity>
-              </AlertDialogTrigger>
+            <TouchableOpacity
+              className="bg-secondary py-3 px-4 rounded-lg items-center"
+              onPress={handleFaceIdPress}
+            >
+              <Text className="text-secondary-foreground font-medium">
+                Sign In with Face ID
+              </Text>
+            </TouchableOpacity>
 
-              <AlertDialogContent className="w-full max-w-2xl">
-                <AlertDialogTitle>Face Recognition</AlertDialogTitle>
+            {/* Camera Modal */}
+            <Modal
+              visible={isCameraOpen}
+              animationType="slide"
+              transparent={true}
+              onRequestClose={() => setIsCameraOpen(false)}
+            >
+              <View style={styles.modalContainer}>
+                <View style={styles.modalContent}>
+                  <Text>Face Recognition</Text>
 
-                {permission?.granted ? (
-                  // Permission not granted - show request UI
-                  <>
-                    <AlertDialogDescription>
-                      We need camera access to verify your identity using facial
-                      recognition.
-                    </AlertDialogDescription>
-
-                    <View style={styles.permissionContainer}>
-                      <Text style={styles.permissionText}>
-                        Camera permission is required for face recognition
+                  {!hasPermission ? (
+                    <>
+                      <Text>
+                        We need camera access to verify your identity using
+                        facial recognition.
                       </Text>
 
-                      <View style={styles.permissionButtons}>
-                        <AlertDialogCancel>
+                      <View style={styles.permissionContainer}>
+                        <Text style={styles.permissionText}>
+                          Camera permission is required for face recognition
+                        </Text>
+
+                        <View style={styles.permissionButtons}>
+                          <TouchableOpacity
+                            onPress={() => setIsCameraOpen(false)}
+                          >
+                            <Text>Cancel</Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity onPress={handleRequestPermission}>
+                            <Text>Grant Permission</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <Text>
+                        Please position your face in the oval frame for
+                        verification
+                      </Text>
+
+                      <View style={styles.cameraContainer}>
+                        <CameraView
+                          ref={cameraRef}
+                          style={styles.camera}
+                          facing={facing}
+                          mode="picture"
+                        />
+
+                        {/* Oval overlay */}
+                        <View style={styles.ovalOverlay}>
+                          <View style={styles.ovalMask} />
+                        </View>
+                      </View>
+
+                      <View style={styles.modalButtons}>
+                        <TouchableOpacity
+                          onPress={() => setIsCameraOpen(false)}
+                        >
                           <Text>Cancel</Text>
-                        </AlertDialogCancel>
-
-                        <AlertDialogAction>
-                          <Button
-                            onPress={requestPermission}
-                            className="bg-primary"
-                          />
-                        </AlertDialogAction>
-                      </View>
-                    </View>
-                  </>
-                ) : (
-                  // Permission granted - show camera UI
-                  <>
-                    <AlertDialogDescription>
-                      Please position your face in the frame for verification
-                    </AlertDialogDescription>
-
-                    <View style={styles.cameraContainer}>
-                      <CameraView
-                        ref={cameraRef}
-                        style={styles.camera}
-                        facing={facing}
-                        mode="picture"
-                      />
-
-                      <View style={styles.cameraControls}>
-                        <TouchableOpacity
-                          style={styles.flipButton}
-                          onPress={toggleCameraFacing}
-                        >
-                          <Text style={styles.flipText}>Flip Camera</Text>
                         </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={styles.captureButton}
-                          onPress={takePicture}
-                        >
-                          <View style={styles.captureButtonInner} />
+                        <TouchableOpacity onPress={takePicture}>
+                          <Text>Use Photo</Text>
                         </TouchableOpacity>
                       </View>
-                    </View>
-
-                    <View className="flex-row gap-3 mt-4">
-                      <AlertDialogCancel>
-                        <Text>Cancel</Text>
-                      </AlertDialogCancel>
-                      <AlertDialogAction>
-                        <Text>Use Photo</Text>
-                      </AlertDialogAction>
-                    </View>
-                  </>
-                )}
-              </AlertDialogContent>
-            </AlertDialog>
+                    </>
+                  )}
+                </View>
+              </View>
+            </Modal>
           </View>
         </View>
 
@@ -213,7 +226,30 @@ export default function SignInScreen() {
   );
 }
 
+const { width, height } = Dimensions.get("window");
+const OVAL_WIDTH = 250;
+const OVAL_HEIGHT = 320;
+
 const styles = StyleSheet.create({
+  modalContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.8)",
+  },
+  modalContent: {
+    backgroundColor: "white",
+    borderRadius: 20,
+    padding: 20,
+    width: "90%",
+    maxWidth: 400,
+    alignItems: "center",
+  },
+  modalButtons: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 20,
+  },
   permissionContainer: {
     alignItems: "center",
     padding: 20,
@@ -230,14 +266,34 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   cameraContainer: {
-    width: "100%",
-    height: 400,
+    width: OVAL_WIDTH + 40,
+    height: OVAL_HEIGHT + 40,
     borderRadius: 12,
     overflow: "hidden",
     marginVertical: 16,
+    position: "relative",
   },
   camera: {
-    flex: 1,
+    width: "100%",
+    height: "100%",
+  },
+  ovalOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "center",
+    alignItems: "center",
+    pointerEvents: "none",
+  },
+  ovalMask: {
+    width: OVAL_WIDTH,
+    height: OVAL_HEIGHT,
+    borderRadius: OVAL_HEIGHT / 2,
+    borderWidth: 4,
+    borderColor: "white",
+    backgroundColor: "transparent",
   },
   cameraControls: {
     position: "absolute",
@@ -248,15 +304,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
-  },
-  flipButton: {
-    backgroundColor: "rgba(0,0,0,0.6)",
-    padding: 12,
-    borderRadius: 8,
-  },
-  flipText: {
-    color: "white",
-    fontWeight: "bold",
   },
   captureButton: {
     width: 70,
